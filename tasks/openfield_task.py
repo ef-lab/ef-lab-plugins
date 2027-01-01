@@ -1,3 +1,9 @@
+"""Approach task in an open-field arena.
+
+Two objects are shown at different positions in a screen. The animal approaches
+the object at the response location to get a reward.
+"""
+
 import numpy as np
 from scipy import interpolate
 
@@ -7,16 +13,6 @@ from ethopy.stimuli.openfield_panda import Panda
 
 
 def interp(x):
-    """
-    Interpolates the input array `x` using a B-spline if its length is greater than 3.
-    Returns a smooth array of 100 points. If `x` has 3 or fewer elements, returns `x` unchanged.
-
-    Parameters:
-        x (array-like): Input data to interpolate.
-
-    Returns:
-        np.ndarray or array-like: Interpolated array of 100 points, or the original array if length <= 3.
-    """
     if len(x) > 3:
         return interpolate.splev(
             np.linspace(0, len(x), 100),
@@ -26,26 +22,59 @@ def interp(x):
         return x
 
 
-# define session parameters
+# session parameters
 session_params = {
-    "trial_selection": "random",
-    "noresponse_intertrial": True,
-    "setup_conf_idx": 16,
-    "max_reward": 1000,
+    "setup_conf_idx": 16,  # setup conf for openfield
+    "start_time": "00:00:00",
+    "stop_time": "23:55:00",
+    "max_reward": 1200,
+    "min_reward": 700,
+    # "hydrate_delay": 30,
+    # "user_name": "bot",
 }
-
 
 exp = Experiment()
 exp.setup(logger, OpenField, session_params)
-conditions = []
-rot_f = lambda: interp((np.random.rand(30) - 0.5) * 10)
 
-objs_idx = [(3, 8), (3, 8)]
+# experimental conditions
+exp_conditions = {
+    "init_ready": 0,
+    "trial_ready": 250,
+    "noresponse_intertrial": True,
+    "trial_duration": 15000,
+    "intertrial_duration": 1000,
+    "reward_duration": 10000,
+}
 
-objs_pos = [(-0.4, 0.4), (0.4, -0.4)]
+# behavioral conditions
+beh_conditions = {
+    "response_port": 1,
+    "reward_port": 1,
+    "reward_amount": 6,
+    "response_ready": 100,
+    "init_loc_x": 85,
+    "init_loc_y": 110,
+    "init_radius": 50,
+    "radius": 50,
+    "reward_loc_x": [-0.4, 0.4],
+    "reward_loc_y": [-0.4, 0.4],
+    "response_loc_x": [(-0.4, 0.4), (0.4, -0.4)],
+    "response_loc_y": [(-0.4, 0.4), (0.4, -0.4)],
+}
 
-panda_obj = Panda()
-panda_obj.fill_colors.set(
+# stimulus conditions
+stim_conditions = {
+    "obj_id": [(3, 8), (3, 8)],
+    "obj_pos_x": [(-0.4, 0.4), (0.4, -0.4)],
+    "obj_dur": 240000,
+    "obj_mag": 0.4,
+    "obj_tilt": 0,
+    "obj_yaw": 0,
+    "fun": 3,
+}
+
+stim = Panda()
+stim.fill_colors.set(
     {
         "background": (0, 0, 0),
         "start": (0.5, 0.5, 0.5),
@@ -54,41 +83,38 @@ panda_obj.fill_colors.set(
     }
 )
 
-for idx, loc in enumerate(objs_idx):
+block = exp.Block(
+    difficulty=0,
+    next_up=0,
+    next_down=0,
+    trial_selection="random",
+    metric="dprime",
+    stair_up=0.7,
+    stair_down=0.5,
+    staircase_window=5,
+)
+
+conditions = []
+
+rot_f = lambda: interp((np.random.rand(30) - 0.5) * 10)
+
+for idx in range(len(stim_conditions["obj_id"])):
     conditions += exp.make_conditions(
-        stim_class=panda_obj,
+        stim_class=stim,
         conditions={
-            # stimulus parameters
-            "obj_id": objs_idx[idx],
-            "obj_dur": 240000,
-            "obj_pos_x": objs_pos[idx],
-            "obj_mag": 0.4,
+            **block.dict(),
+            **exp_conditions,
+            **beh_conditions,
+            **stim_conditions,
+            "obj_id": stim_conditions["obj_id"][idx],
+            "obj_pos_x": stim_conditions["obj_pos_x"][idx],
             "obj_rot": (rot_f(), rot_f()),
-            "obj_tilt": 0,
-            "obj_yaw": 0,
-            "fun": 3,
-            # experiment parameters
-            "trial_duration": 15000,
-            "intertrial_duration": 1000,
-            "reward_duration": 10000,
-            # Behaviour parameters
-            "reward_loc_x": objs_pos[idx][0],
-            "reward_loc_y": objs_pos[idx][0],
-            "response_loc_x": objs_pos[idx],
-            "response_loc_y": objs_pos[idx],
-            "response_ready": 100,
-            "init_loc_x": 85,
-            "init_loc_y": 110,
-            "init_ready": 0,
-            "trial_ready": 250,
-            "radius": 50,
-            "init_radius": 50,
-            "reward_amount": 6,
-            "response_port": 1,
-            "reward_port": 1,
+            "reward_loc_x": beh_conditions["reward_loc_x"][idx],
+            "reward_loc_y": beh_conditions["reward_loc_y"][idx],
+            "response_loc_x": beh_conditions["response_loc_x"][idx],
+            "response_loc_y": beh_conditions["response_loc_y"][idx],
         },
     )
 
-# run experiments
 exp.push_conditions(conditions)
 exp.start()
